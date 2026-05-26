@@ -19,24 +19,49 @@ If you are new to this repo, keep this tab open while reading
   publish --target datamesh-manager` turns product-to-product consumes into
   Entropy `Access` agreements, which are the DMM graph edges. These product
   consumes are not mirrored as DMM SourceSystems or ODPS input ports.
+  Pass `--auto-approve-access` (or set `DMM_AUTO_APPROVE_ACCESS=true` —
+  the local launchpad already does this) so the Access agreements land
+  in `approved` status and DMM renders the lineage edge in the UI
+  immediately. Without it, DMM keeps the agreements in `pending` status
+  and the lineage graph for the published product looks empty until a
+  human approves them through the DMM UI.
+- **upstream pre-flight** — `fluid publish --target datamesh-manager`
+  enumerates existing DataProduct IDs in DMM before PUTting any Access
+  agreement. If a `consumes[].productId` references a product that has
+  not been published yet, the agreement is SKIPPED with a structured
+  `missing_upstream` warning rather than failing the whole publish with
+  an opaque 404. Publish the upstream first (or use the offline stub
+  flow described below for the C1 compose-CDP demo) to get the lineage
+  edges to land.
 - **forge-cli** — the source repository that builds `data-product-forge`
   (the pip package that ships `fluid`). Lives at
   `https://github.com/agentics-transformation/forge-cli`.
 
 ## Data-product specifications
 
-- **ODCS** — Open Data Contract Standard (v3.1.0). The schema-level contract
-  shape that DMM stores per expose at
+Two distinct standards share the **ODPS** three-letter acronym in this lab.
+Disambiguate by the publisher and by the version number:
+
+- **ODCS** — Open Data Contract **Standard** v3.1.0 (Bitol.io). The
+  schema-level contract shape that DMM stores per expose at
   `/api/datacontracts/{productId}.{exposeId}`.
-- **OPDS** — the Linux-Foundation "Open Data Product Standard" emitter
-  (`fluid generate standard --format opds`). Legacy shape with
-  `{id, reference}` on input ports.
-- **ODPS-Bitol** — the newer "ODPS v1.0.0" data-product shape from Bitol
-  (`fluid generate standard --format odps-bitol`). `additionalProperties:
-  false`; input/output ports carry `name` + `contractId` rather than `id` +
+  Emit via `fluid generate standard --format odcs`.
+- **Bitol ODPS v1.0.0** *(center-stage default for `--format odps`)* — Bitol's
+  Open Data Product **Standard** v1.0.0. `additionalProperties: false`;
+  input/output ports carry `name` + `contractId` rather than `id` +
   `reference`. DMM uses this shape when `provider_hint=odps`.
+  Emit via `fluid generate standard --format odps` (canonical) or
+  `--format odps-bitol` (explicit alias).
+- **LF/ODPI ODPS v4.1** *(opt-in via `--format odps-v4.1`)* — the Linux
+  Foundation Open Data Product **Specification** v4.1, hosted by the Open
+  Data Product **Initiative** (ODPI is the *organisation*; ODPS is the *spec
+  name*). Single JSON document with `{schema, version, product}` shape.
+  Emit via `fluid generate standard --format odps-v4.1`.
+- **`--format opds`** — deprecated letter-swap alias of `--format odps-v4.1`.
+  Still emits LF/ODPI ODPS v4.1 JSON but prints a WARNING. Avoid in new
+  scripts and live demos; use `--format odps-v4.1` instead.
 - **DPS** — the original "Data Product Specification" shape (pre-ODPS).
-  Entropy Data treats DPS as legacy; this lab defaults to ODPS-Bitol.
+  Entropy Data treats DPS as legacy; this lab defaults to Bitol ODPS v1.0.0.
 
 ## Publishing & catalogs
 

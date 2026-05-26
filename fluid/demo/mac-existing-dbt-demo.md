@@ -100,10 +100,16 @@ open runtime/plan.html
 ```bash
 BUILD_ID="$(python3 "$LAB_REPO/scripts/get_first_build_id.py" contract.fluid.yaml)"
 fluid apply contract.fluid.yaml --build "$BUILD_ID" --yes --report runtime/apply_report.html
-fluid generate standard contract.fluid.yaml --format opds -o runtime/exports/product.opds.json
+# Standards exports — two distinct standards share the ODPS acronym, so we
+# emit both: Bitol ODPS v1.0.0 (the center-stage default) and LF/ODPI
+# ODPS v4.1 (opt-in via --format odps-v4.1). Plus ODCS for per-port views.
 fluid generate standard contract.fluid.yaml --format odcs -o runtime/exports/product.odcs.yaml
 fluid generate standard contract.fluid.yaml --format odps -o runtime/exports/product.odps.yaml
+fluid generate standard contract.fluid.yaml --format odps-v4.1 -o runtime/exports/product.odps-v4.1.json
 fluid publish contract.fluid.yaml --catalog datamesh-manager
 ```
+
+> The legacy `--format opds` flag is the deprecated letter-swap of
+> `--format odps-v4.1` and prints a WARNING — avoid it in a live demo.
 
 If the current release diverges from the target story here, capture it in the [FLUID Gap Register](../../docs/fluid-gap-register.md).

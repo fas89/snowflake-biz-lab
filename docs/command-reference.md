@@ -20,6 +20,8 @@ task b1:forge
 task b2:forge
 task c1:forge
 task c1:demo
+task c1:demo:offline               # offline / no-LLM-tokens variant (pre-* bronze + stub silvers + C1 forge-golden)
+task path-b:seed-stubs             # publish minimal B1/B2 silver stubs so C1 lineage resolves
 task dbt:docs:refresh SCENARIO=A1
 task catalogs:reset
 task jenkins:sync SCENARIO=pre1
@@ -37,6 +39,18 @@ task jenkins:build SCENARIO=C1
 ```
 
 The 8 active scenarios are: `pre1`, `pre2`, `pre3` (Pre-* acquisition: dlt / PyAirbyte / Meltano), `A1`, `A2` (silver via curated dbt), `B1`, `B2` (silver via AI-forged dbt), `C1` (gold composition CDP). Older `b1:forge:ai` + `b2:forge:mcp` Taskfile entries were superseded by the consolidated `b1:forge` / `b2:forge` / `c1:forge` drivers in `scripts/run_ai_forge_b1.py`, `scripts/run_mcp_forge_b2.py`, and `scripts/run_compose_forge_c1.py`.
+
+**C1 lineage without the AI forges.** The C1 compose-CDP contract
+references `silver.telco.subscriber360_ai_external_v1` (B1) and
+`silver.telco.subscriber360_ai_generated_v1` (B2) as upstreams. Those
+silvers are normally created by `task b1:forge` + `task b2:forge` (which
+call Gemini/OpenAI/MCP). For an offline or CI demo that wants the full
+bronze → silver → gold lineage graph in DMM **without** the LLM round-trip,
+run `task c1:demo:offline` — it publishes the three pre-* bronze contracts,
+then `task path-b:seed-stubs` (synthesizes minimal silver products at the
+expected IDs and publishes via `fluid publish --target datamesh-manager
+--auto-approve-access`), then publishes the C1 forge-golden contract. End
+state: 6 products + 8 access edges in DMM in under 10s.
 
 ## Clean Start
 

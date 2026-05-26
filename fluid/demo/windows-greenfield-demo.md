@@ -176,17 +176,32 @@ The generated Jenkins handoff now follows [Jenkins SCM Handoff](../../docs/jenki
 
 ## Step 10: Export Standards And Publish To DMM
 
+Two distinct standards share the ODPS acronym — Bitol's Open Data Product
+**Standard** v1.0.0 (the center-stage default) and the Linux Foundation /
+ODPI Open Data Product **Specification** v4.1 (opt-in). Export both so the
+audience can see how the same FLUID contract projects onto each spec, plus
+ODCS for the per-port contract view.
+
 ```powershell
-fluid generate standard contract.fluid.yaml --format opds -o runtime/exports/product.opds.json
 fluid generate standard contract.fluid.yaml --format odcs -o runtime/exports/product.odcs.yaml
 fluid generate standard contract.fluid.yaml --format odps -o runtime/exports/product.odps.yaml
+fluid generate standard contract.fluid.yaml --format odps-v4.1 -o runtime/exports/product.odps-v4.1.json
 fluid publish contract.fluid.yaml --catalog datamesh-manager
 ```
 
 Checkpoint:
 
+- `product.odcs.yaml` is one ODCS v3.1.0 doc per exposed port
+- `product.odps.yaml` is one **Bitol ODPS v1.0.0** doc (`apiVersion: v1.0.0`,
+  `kind: DataProduct`, with `inputPorts` + `outputPorts` carrying
+  `contractId` references back to the ODCS files)
+- `product.odps-v4.1.json` is one **LF/ODPI ODPS v4.1** doc (`schema, version,
+  product`) — the spec hosted by the Open Data Product Initiative
 - you end with standards artifacts plus marketplace publication
 - Entropy / DMM becomes the closing product-discovery story
+
+> The legacy `--format opds` flag is the deprecated letter-swap of
+> `--format odps-v4.1` and prints a WARNING — avoid it in a live demo.
 
 ## Presenter Notes
 

@@ -27,7 +27,7 @@ Use this before demo day so you know which steps are off-stage prep, which ones 
 | `fluid validate` | Live on-stage step | Contract correctness checkpoint |
 | `fluid plan --out runtime/plan.json --html` | Live on-stage step | Plan JSON plus HTML view |
 | `fluid apply --yes --report runtime/apply_report.html` | Live on-stage step | Deployment moment |
-| `fluid generate standard --format opds|odcs|odps` | Live on-stage step | Standards export close |
+| `fluid generate standard --format odcs|odps|odps-v4.1` | Live on-stage step | Standards export close — ODCS contracts + Bitol ODPS v1.0.0 + LF/ODPI ODPS v4.1 (avoid the deprecated `--format opds` alias in live demos; it prints a WARNING) |
 | `fluid publish --catalog datamesh-manager` | Live on-stage step | Marketplace close through the local Entropy / DMM catalog config |
 | `apply -> Jenkins handoff` | Future FLUID gap | See [FLUID Gap Register](../../docs/fluid-gap-register.md) |
 | deterministic Snowflake silver `forge` flow | Future FLUID gap | See [FLUID Gap Register](../../docs/fluid-gap-register.md) |

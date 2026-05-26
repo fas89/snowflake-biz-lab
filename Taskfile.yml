@@ -410,9 +410,14 @@ tasks:
       - "{{.FLUID_DEV_VENV}}/bin/python scripts/run_ai_forge_b1.py --fluid-bin {{.FLUID_BIN}}"
 
   b1:demo:
-    desc: B1 end-to-end — forge + publish bronze + sync + trigger Jenkins
+    desc: B1 end-to-end — publish pre-* upstreams + forge + sync + trigger Jenkins
     cmds:
-      - task: publish:bronze
+      # publish:bronze was renamed to publish:pre when the FLUID 0.7.3
+      # "Pre-* acquisition pattern" terminology landed. ``c1:demo`` was
+      # updated at merge time; ``b1:demo`` and ``b2:demo`` were missed —
+      # fixed here so the B-track demos no longer fail on an undefined
+      # task at the first step.
+      - task: publish:pre
       - task: b1:forge
       - "python3 scripts/sync_jenkins_job.py --scenario B1"
       - "python3 scripts/run_jenkins_build.py --scenario B1"
@@ -425,9 +430,10 @@ tasks:
       - "{{.FLUID_DEV_VENV}}/bin/python scripts/run_mcp_forge_b2.py --fluid-bin {{.FLUID_BIN}}"
 
   b2:demo:
-    desc: B2 end-to-end — forge + publish bronze + sync + trigger Jenkins
+    desc: B2 end-to-end — publish pre-* upstreams + forge + sync + trigger Jenkins
     cmds:
-      - task: publish:bronze
+      # See b1:demo above for the publish:bronze → publish:pre rename rationale.
+      - task: publish:pre
       - task: b2:forge
       - "python3 scripts/sync_jenkins_job.py --scenario B2"
       - "python3 scripts/run_jenkins_build.py --scenario B2"
@@ -451,6 +457,32 @@ tasks:
       - task: c1:forge
       - "python3 scripts/sync_jenkins_job.py --scenario C1"
       - "python3 scripts/run_jenkins_build.py --scenario C1"
+
+  path-b:seed-stubs:
+    desc: |
+      Publish stub Path B silvers (B1, B2) so the C1 compose-CDP demo
+      can land its lineage edges WITHOUT running the AI forges. Use this
+      for offline / CI / no-LLM-tokens demos. The full AI flow remains
+      `task b1:forge:ai`, `task b2:forge:mcp`, `task c1:forge` —
+      this stub seeder is the cheap alternative when you only want to
+      prove the publish + lineage wiring works.
+    vars:
+      FLUID_BIN: '{{.FLUID_BIN | default ".venv.fluid-dev/bin/fluid"}}'
+    cmds:
+      - "python3 scripts/seed_path_b_stubs.py --fluid-bin {{.FLUID_BIN}}"
+
+  c1:demo:offline:
+    desc: |
+      C1 end-to-end WITHOUT the AI forges. Publishes pre-* bronze,
+      seeds Path B silver stubs, then publishes C1 forge-golden against
+      DMM. Shows the full bronze → silver → gold lineage graph without
+      paying for LLM tokens.
+    vars:
+      FLUID_BIN: '{{.FLUID_BIN | default ".venv.fluid-dev/bin/fluid"}}'
+    cmds:
+      - task: publish:pre
+      - task: path-b:seed-stubs
+      - "{{.FLUID_BIN}} publish fluid/fixtures/forge-golden/C1-compose-cdp/contract.fluid.yaml --target datamesh-manager --auto-approve-access"
 
   path-b:demo:all:
     desc: Run all Path B + C scenarios (B1 + B2 + C1) end-to-end
