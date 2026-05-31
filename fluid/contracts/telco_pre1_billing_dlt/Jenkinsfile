@@ -82,7 +82,7 @@ pipeline {
         booleanParam(name: 'ALLOW_DATA_LOSS', defaultValue: false,
                      description: 'Stage 7: gate waiver for --mode replace* in non-dev or when target has rows.')
         booleanParam(name: 'NO_VERIFY_DIGEST', defaultValue: false,
-                     description: 'Stage 7: DR emergency escape — skip plan-binding verification. Use only when the original bundle is unreachable.')
+                     description: 'Stage 7: DR emergency escape — waives BOTH the plan-binding and federation upstream-digest gates (--no-verify-plan-binding --no-verify-federation). Use only when the original bundle / upstreams are unreachable.')
 
         // ── Stage 8 — policy apply ─────────────────────────────────
         booleanParam(name: 'RUN_STAGE_8_POLICY_APPLY', defaultValue: true,
@@ -189,6 +189,10 @@ EOM
                       # namespace package fragment can confuse imports.
                       pip uninstall -y data-product-forge 2>/dev/null || true
                       echo "install-mode=dev-source — fluid imports will resolve from /forge-cli-src via PYTHONPATH"'''
+                // Provision OpenTofu — `fluid apply` on a cloud provider needs the `tofu` binary on PATH.
+                sh '''set -e
+                      command -v tofu >/dev/null 2>&1 || { if command -v apt-get >/dev/null 2>&1; then apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates unzip gnupg; fi; curl --proto '=https' --tlsv1.2 -fsSL https://get.opentofu.org/install-opentofu.sh -o /tmp/install-opentofu.sh && chmod +x /tmp/install-opentofu.sh && /tmp/install-opentofu.sh --install-method standalone && rm -f /tmp/install-opentofu.sh; }
+                      tofu version'''
                 sh '''set -e
                       # forge-cli hard-dep — required by the credential introspector.
                       pip install --quiet "pydantic-settings>=2.0,<3"
@@ -344,9 +348,9 @@ EOM
             // then expanded `${APPLY_BUILD_FLAG}` UNQUOTED in the sh
             // body, which IFS-word-splits on whitespace. A Jenkins user
             // with Build-With-Parameters permission could set
-            //   APPLY_BUILD_ID="x --allow-data-loss --no-verify-digest"
-            // → the value split into 4 argv tokens → `fluid apply` saw
-            // --allow-data-loss and --no-verify-digest even when the
+            //   APPLY_BUILD_ID="x --allow-data-loss --no-verify-plan-binding"
+            // → the value split into 3 argv tokens → `fluid apply` saw
+            // --allow-data-loss and --no-verify-plan-binding even when the
             // Jenkins booleans ALLOW_DATA_LOSS and NO_VERIFY_DIGEST were
             // false. Auth-gate bypass.
             //
@@ -364,7 +368,7 @@ EOM
                     set -- runtime/plan.json --mode "$APPLY_MODE" --env "${FLUID_ENV:-dev}" --yes --report runtime/apply-report.html
                     if [ -n "${APPLY_BUILD_ID_VAL:-}" ]; then set -- "$@" --build "$APPLY_BUILD_ID_VAL"; fi
                     if [ "${ALLOW_DATA_LOSS:-false}" = "true" ]; then set -- "$@" --allow-data-loss; fi
-                    if [ "${NO_VERIFY_DIGEST:-false}" = "true" ]; then set -- "$@" --no-verify-digest; fi
+                    if [ "${NO_VERIFY_DIGEST:-false}" = "true" ]; then set -- "$@" --no-verify-plan-binding --no-verify-federation; fi
                     fluid apply "$@"'''
                 archiveArtifacts artifacts: 'fluid/contracts/telco_pre1_billing_dlt/runtime/apply-report.html', fingerprint: true, allowEmptyArchive: true
             }
@@ -389,7 +393,7 @@ EOM
                 // via shell redirection.
                 sh '''cd "fluid/contracts/telco_pre1_billing_dlt" && if [ -f dist/artifacts/policy/bindings.json ]; then \
                          fluid policy-apply dist/artifacts/policy/bindings.json \
-                           --mode "${POLICY_APPLY_MODE}" --env "${FLUID_ENV:-dev}" \
+                           --mode "${POLICY_APPLY_MODE}" \
                            > runtime/policy-apply-report.json 2>&1 || \
                          { cat runtime/policy-apply-report.json; exit 1; }; \
                        else echo "no dist/artifacts/policy/bindings.json — skipping stage 8"; fi'''
@@ -448,7 +452,7 @@ EOM
                 // reachable. When no fallback is configured the bare
                 // ``${PUBLISH_TARGETS}`` form is emitted.
                 sh '''cd "fluid/contracts/telco_pre1_billing_dlt" && TARGET_FLAGS=""; \
-                       for t in ${PUBLISH_TARGETS}; do \
+                       for t in ${PUBLISH_TARGETS:-datamesh-manager}; do \
                          TARGET_FLAGS="${TARGET_FLAGS} --target $t"; \
                        done; \
                        fluid publish "${CONTRACT:-contract.fluid.yaml}" ${TARGET_FLAGS}'''
